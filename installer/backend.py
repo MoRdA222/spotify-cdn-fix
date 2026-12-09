@@ -1,5 +1,8 @@
 """Local installer helpers. No persistent service, no network reconfiguration."""
 import os
+import ctypes
+import plistlib
+import re
 import json
 import platform
 import shutil
@@ -7,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.3.0-preview.3"
+VERSION = "0.3.0-preview.4"
 CORE_VERSION = "0.2.1"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 HOSTS = ("i.scdn.co", "image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com")
@@ -65,7 +68,20 @@ def action_command(action, system=None, close_spotify=False):
 def startup_flags():
     return getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
+def is_elevated():
+    system = platform.system()
+    if system == "Windows":
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    if system == "Darwin":
+        return os.geteuid() == 0
+    return False
+
+def assert_standard_user():
+    if is_elevated():
+        raise RuntimeError("Не запускайте установщик от имени администратора или root. Закройте его и запустите как обычный пользователь.")
+
 def run_action(action, emit, close_spotify=False):
+    assert_standard_user()
     if not payload_ok():
         raise RuntimeError("Installer payload missing or version mismatch.")
     tail = []
@@ -125,10 +141,48 @@ def windows_state():
         raise RuntimeError("Неверный формат состояния Spotify.")
     return state
 
+def mac_state():
+    env = child_env()
+    resources = Path(env.get("SPOTIFY_RESOURCES") or "/Applications/Spotify.app/Contents/Resources")
+    desktop = resources.parent.parent
+    exists = (resources / "Apps").is_dir()
+    version = None
+    if exists:
+        try:
+            with (resources.parent / "Info.plist").open("rb") as handle:
+                version = plistlib.load(handle).get("CFBundleShortVersionString")
+        except (OSError, ValueError, plistlib.InvalidFileException):
+            pass
+    config = Path(env.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")) / "spicetify/config-xpui.ini"
+    exe = shutil.which("spicetify", path=env["PATH"])
+    if exe:
+        result = subprocess.run([exe, "-c"], env=env, capture_output=True,
+                                text=True, timeout=15, creationflags=startup_flags())
+        if result.returncode == 0 and result.stdout.strip():
+            candidate = Path(result.stdout.strip().splitlines()[-1])
+            if candidate.is_absolute():
+                config = candidate
+    registered, ext_version = False, None
+    if config.is_file():
+        match = re.search(r"(?m)^\s*extensions\s*=([^\r\n]*)", config.read_text(encoding="utf-8-sig", errors="replace"))
+        if match:
+            registered = "spotify-cdn-fix.js" in [v.strip() for v in match.group(1).split("|")]
+    extension = config.parent / "Extensions/spotify-cdn-fix.js"
+    if extension.is_file():
+        match = re.search(r'const VERSION = "([^"]+)"', extension.read_text(encoding="utf-8", errors="replace"))
+        if match:
+            ext_version = match.group(1)
+    proc = subprocess.run(["/usr/bin/pgrep", "-x", "Spotify"], capture_output=True, timeout=5)
+    return {"desktop": str(desktop) if exists else None, "version": version,
+            "prefs": (Path.home() / "Library/Application Support/Spotify/prefs").is_file(),
+            "running": proc.returncode == 0, "registered": registered,
+            "extensionVersion": ext_version, "store": False}
+
 def status_lines():
-    if platform.system() != "Windows":
+    system = platform.system()
+    if system not in ("Windows", "Darwin"):
         return dependency_status()
-    state = windows_state()
+    state = windows_state() if system == "Windows" else mac_state()
     if state.get("desktop"):
         spotify = "Spotify: обычная версия " + (state.get("version") or "")
         if state.get("store"):
@@ -145,21 +199,29 @@ def status_lines():
     elif state.get("registered"):
         registration += " • файл отсутствует, требуется восстановление"
     running = "запущен" if state.get("running") else "закрыт"
-    return spotify + " • " + running + "\n" + dependency_status() + "\nCDN Fix: " + registration
+    result = spotify + " • " + running + "\n" + dependency_status() + "\nCDN Fix: " + registration
+    if is_elevated():
+        result += "\nВнимание: для изменения Spotify запустите установщик без повышения прав."
+    return result
 
 def open_spotify():
+    assert_standard_user()
     if platform.system() == "Windows":
         state = windows_state()
         if not state.get("desktop"):
             raise RuntimeError("Обычная версия Spotify не найдена.")
         subprocess.Popen([state["desktop"]], env=child_env(), creationflags=startup_flags())
     elif platform.system() == "Darwin":
-        subprocess.run(["/usr/bin/open", "-a", "Spotify"], check=True)
+        state = mac_state()
+        if not state.get("desktop"):
+            raise RuntimeError("Spotify не найден в стандартном каталоге.")
+        subprocess.run(["/usr/bin/open", "-a", state["desktop"]], check=True)
     else:
         raise RuntimeError("Unsupported system")
 
 def action_error(code, output):
     messages = {
+        "Do not run as administrator or root": "Закройте установщик и запустите его без прав администратора или root.",
         "Microsoft Store Spotify is installed": "Обнаружена версия Spotify из Microsoft Store. Удалите её вручную и установите обычный Spotify с официального сайта.",
         "Spotify desktop installation not found": "Обычный Spotify не найден. Установите его с официального сайта.",
         "Spotify preferences not found": "Настройки Spotify не найдены. Запустите Spotify, войдите в аккаунт и повторите операцию.",

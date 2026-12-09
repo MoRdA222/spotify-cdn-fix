@@ -1,7 +1,7 @@
 name: Desktop installer
 on:
   push:
-    branches: ['feature/v0.3.0']
+    branches: ['feature/v0.3.0', 'feature/desktop-preview4']
     tags: ['v0.3.*']
   workflow_dispatch:
 permissions:
@@ -33,20 +33,31 @@ jobs:
           node-version: '22'
       - run: node --test tests/extension.test.cjs
       - run: python -m unittest discover -s installer -p "test_*.py"
+      - run: python -m py_compile installer/app.py installer/backend.py installer/session_log.py
+      - name: Test Windows preflight with mocked processes
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\tests\windows-preflight.test.ps1
       - run: python -m pip install -r installer/requirements-build.txt
       - name: Build and verify macOS disk image
         if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
+          actual="$(uname -m)"
+          expected="${{ matrix.arch }}"
+          if [[ "$expected" == x64 ]]; then expected=x86_64; fi
+          [[ "$actual" == "$expected" ]] || { echo "Wrong architecture: $actual expected $expected"; exit 1; }
           bash -n scripts/install-macos.sh
           bash -n scripts/uninstall-macos.sh
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name "Spotify CDN Fix" --osx-bundle-identifier io.github.morda222.spotifycdnfix --add-data "src:src" --add-data "scripts:scripts" installer/app.py
-          "dist/Spotify CDN Fix.app/Contents/MacOS/Spotify CDN Fix" --self-test
+          binary="dist/Spotify CDN Fix.app/Contents/MacOS/Spotify CDN Fix"
+          [[ "$(lipo -archs "$binary")" == "$expected" ]] || { echo "Wrong binary architecture"; exit 1; }
+          "$binary" --self-test
           mkdir -p staging artifacts
           ditto "dist/Spotify CDN Fix.app" "staging/Spotify CDN Fix.app"
           ln -s /Applications staging/Applications
-          name="Spotify-CDN-Fix-0.3.0-preview.3-macos-${{ matrix.arch }}.dmg"
+          name="Spotify-CDN-Fix-0.3.0-preview.4-macos-${{ matrix.arch }}.dmg"
           hdiutil create -volname "Spotify CDN Fix" -srcfolder staging -format UDZO "artifacts/$name"
           hdiutil verify "artifacts/$name"
           cd artifacts
@@ -63,9 +74,9 @@ jobs:
           }
           python installer/make_icon.py
           if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
-          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --name "Spotify-CDN-Fix-0.3.0-preview.3-Setup-x64" --add-data "src:src" --add-data "scripts:scripts" installer/app.py
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --name "Spotify-CDN-Fix-0.3.0-preview.4-Setup-x64" --add-data "src:src" --add-data "scripts:scripts" installer/app.py
           if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
-          $exe = Get-Item dist/Spotify-CDN-Fix-0.3.0-preview.3-Setup-x64.exe
+          $exe = Get-Item dist/Spotify-CDN-Fix-0.3.0-preview.4-Setup-x64.exe
           $p = Start-Process -FilePath $exe.FullName -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Packaged payload self-test failed' }
           New-Item artifacts -ItemType Directory -Force | Out-Null
@@ -74,7 +85,7 @@ jobs:
           "$hash  $($exe.Name)" | Set-Content "artifacts/$($exe.Name).sha256" -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: installer-${{ runner.os }}-${{ matrix.arch }}
+          name: installer-${{ runner.os }}-${{ matrix.arch }}-preview4
           path: artifacts/
           if-no-files-found: error
           retention-days: 14

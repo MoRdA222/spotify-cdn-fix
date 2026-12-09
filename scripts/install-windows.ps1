@@ -2,6 +2,7 @@ param([switch]$CloseSpotify)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-common.ps1')
 Initialize-CDNConsole
+Assert-CDNStandardUser
 $state = Get-CDNSpotifyState
 Assert-CDNDesktop $state -RequirePrefs
 Stop-CDNSpotify -Allowed:$CloseSpotify

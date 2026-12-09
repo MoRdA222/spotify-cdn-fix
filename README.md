@@ -47,3 +47,6 @@ Preview.1 was manually tested with the standard Windows Spotify client: installa
 
 ## Windows preview.3
 The installer now writes a separate UTF-8 log for each session to `%LOCALAPPDATA%\SpotifyCDNFix\logs`. Use **Open logs folder** to access files. Logs are local and retained until manually deleted; they may include local paths and dependency command output. No automatic upload. If a file cannot be written, the in-window log remains usable. Core 0.2.1 and patch scripts are unchanged.
+
+## Desktop preview.4
+Unified Windows/macOS preview based on preview.3. Prevents patching or launching Spotify as administrator/root, clears progress bar after operations, and shows macOS client/config status. macOS still requires manual Spotify closure and Homebrew if Spicetify is missing. macOS logs are in `~/Library/Logs/SpotifyCDNFix`; Windows logs are in `%LOCALAPPDATA%\SpotifyCDNFix\logs`. Builds verify native architecture and package payload. No public release until manual tests. Existing packages remain unsigned/unnotarized.

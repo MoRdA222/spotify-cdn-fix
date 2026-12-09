@@ -82,7 +82,7 @@ class App:
         self.buttons = [self.install, self.remove, self.check, self.launch, self.refresh]
         self.status = tk.StringVar(value="Готово. Выберите действие.")
         ttk.Label(frame, textvariable=self.status, wraplength=590).pack(anchor="w", pady=(12, 7))
-        self.progress = ttk.Progressbar(frame, mode="indeterminate")
+        self.progress = ttk.Progressbar(frame, mode="determinate", maximum=100, value=0)
         self.progress.pack(fill="x", pady=(0, 9))
         log_frame = ttk.Frame(frame)
         log_frame.pack(fill="both", expand=True)
@@ -137,6 +137,14 @@ class App:
     def start(self, action):
         if self.busy:
             return
+        if action in ("install", "uninstall", "launch"):
+            try:
+                backend.assert_standard_user()
+            except (OSError, RuntimeError) as exc:
+                self.status.set(str(exc))
+                self.append(str(exc))
+                messagebox.showwarning("Требуются обычные права", str(exc), parent=self.root)
+                return
         if action in ("install", "uninstall"):
             prompt = ("Установить Spicetify при необходимости и применить исправление?"
                       if action == "install" else
@@ -153,6 +161,7 @@ class App:
         for button in self.buttons:
             button.state(["disabled"])
         self.status.set("Выполняется операция…")
+        self.progress.configure(mode="indeterminate", value=0)
         self.progress.start(12)
         self.append(f"\n=== {action} ===")
         threading.Thread(target=self.worker, args=(action,), daemon=True).start()
@@ -165,6 +174,10 @@ class App:
                 self.events.put(("done", "Статус обновлён."))
             elif action == "launch":
                 backend.open_spotify()
+                try:
+                    self.events.put(("state", backend.status_lines()))
+                except Exception as exc:
+                    emit("Не удалось обновить статус: " + str(exc))
                 self.events.put(("done", "Команда запуска Spotify отправлена."))
             elif action == "diagnose":
                 results = []
@@ -196,6 +209,7 @@ class App:
                 else:
                     self.busy = False
                     self.progress.stop()
+                    self.progress.configure(mode="determinate", value=0)
                     for button in self.buttons:
                         button.state(["!disabled"])
                     self.status.set(value if kind == "done" else "Ошибка. Подробности в журнале.")

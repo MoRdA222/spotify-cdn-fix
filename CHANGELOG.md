@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-preview.4 (desktop development)
+- Integrate Windows preview.3 UI and persistent logs into macOS builds.
+- Block elevated patch operations in GUI and platform scripts; clear progress after operations.
+- Show macOS Spotify version and extension configuration; retain manual close on Mac.
+- Build and validate native macOS ARM64, Intel and Windows x64 packages. No public release.
+- Core v0.2.1 unchanged.
+
 ## 0.3.0-preview.3 (Windows development)
 - Remove descriptive line and simplify footer.
 - Store each installer session in a local UTF-8 log with timestamps; add Open logs folder button. Copy log still works. Log write failure is shown without blocking patching.
