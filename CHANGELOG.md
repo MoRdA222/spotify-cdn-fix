@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.1 (development)
+- Graphical installer/repair, extension removal, CDN probe and local log.
+- PyInstaller builds for macOS arm64/x64 DMG and Windows x64 EXE; SHA256 and packaged payload self-test.
+- Keep core v0.2.1 unchanged. macOS core manual test passed; graphical installers not yet validated.
+- Handle missing winget PATH refresh as failure instead of reporting success prematurely.
+
 ## 0.2.1 (development)
 - Handle internal `spotify:image:<40-hex-id>` artwork URIs in src, srcset and inline styles, including observer recovery.
 - Add nativeReplaced counter and five regression tests for internal URIs.

@@ -4,7 +4,7 @@ Unofficial Spicetify extension for missing Spotify artwork. Rewrites HTTPS image
 
 ## Status
 
-v0.1.0 prototype was manually tested on macOS. v0.2.0 is under development; real Spotify validation on both operating systems is required. Windows is not yet manually tested.
+v0.2.1 core was manually validated on macOS (277 rewritten attributes, 174 internal URI replacements, 116 load events, zero recorded fallback events/errors). The v0.3.0-preview.1 graphical installer is experimental. Windows and packaged installers still require live validation.
 
 ## Install from a local checkout
 
@@ -37,3 +37,7 @@ Only common DOM artwork URLs are rewritten. Native requests, CSS stylesheets, ea
 Node 20+; run `node --test tests/*.test.cjs`. No dependencies.
 
 [Русская инструкция](docs/README.ru.md) · [Spicetify docs](https://spicetify.app/docs/)
+
+## Graphical installer preview
+
+Download the matching artifact from the [Desktop installer workflow](https://github.com/MoRdA222/spotify-cdn-fix/actions/workflows/installer.yml). Extract the Actions ZIP first. macOS: choose arm64 (Apple Silicon) or x64 (Intel), open the DMG and copy the app to Applications. Windows: run the x64 EXE. The executable is a graphical patch manager, not an MSI or system-wide installer. Both include Python/Tk and the core extension; Homebrew (macOS) or winget (Windows) must already be available if Spicetify is absent. Quit Spotify first. Install/repair, remove only the extension, or test three CDN image endpoints. No administrator privileges requested by this app; dependency installers may prompt independently. The builds are not notarized or signed with a trusted developer certificate; review the source and SHA256, use normal OS approval mechanisms only if you trust the build. Do not disable Gatekeeper, SIP, SmartScreen or antivirus. macOS App Management permission may need to be granted to the GUI rather than Terminal. No automatic background updater or public release yet. Test binaries are Actions artifacts, not GitHub Release assets.

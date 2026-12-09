@@ -1,0 +1,148 @@
+"""A small graphical front end for the existing, user-reviewed CLI installers."""
+import platform
+import queue
+import re
+import sys
+import threading
+import tkinter as tk
+from tkinter import ttk, messagebox
+import backend
+
+class App:
+    def __init__(self, root):
+        self.root = root
+        self.events = queue.Queue()
+        self.busy = False
+        root.title("Spotify CDN Fix")
+        root.geometry("670x580")
+        root.minsize(580, 490)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        root.configure(bg="#141414")
+        style = ttk.Style(root)
+        style.theme_use("clam")
+        style.configure("TFrame", background="#141414")
+        style.configure("TLabel", background="#141414", foreground="#eeeeee", font=("TkDefaultFont", 11))
+        style.configure("Title.TLabel", font=("TkDefaultFont", 23, "bold"))
+        style.configure("Muted.TLabel", foreground="#a9a9a9")
+        style.configure("Accent.TButton", background="#1ed760", foreground="#101010",
+                        font=("TkDefaultFont", 12, "bold"), padding=12)
+        style.map("Accent.TButton", background=[("disabled", "#444444"), ("active", "#46e481")])
+        style.configure("TButton", padding=9)
+        frame = ttk.Frame(root, padding=24)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Spotify CDN Fix", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(frame, text=f"Установщик {backend.VERSION}  •  ядро {backend.CORE_VERSION}",
+                  style="Muted.TLabel").pack(anchor="w", pady=(3, 13))
+        ttk.Label(frame, text="Восстановление обложек Spotify без настройки VPN и роутера.",
+                  wraplength=590).pack(anchor="w")
+        self.deps = tk.StringVar(value=backend.dependency_status())
+        ttk.Label(frame, textvariable=self.deps, wraplength=590, style="Muted.TLabel").pack(anchor="w", pady=(9, 12))
+        self.install = ttk.Button(frame, text="Установить / восстановить", style="Accent.TButton",
+                                  command=lambda: self.start("install"))
+        self.install.pack(fill="x", pady=(0, 8))
+        row = ttk.Frame(frame)
+        row.pack(fill="x")
+        self.remove = ttk.Button(row, text="Удалить расширение", command=lambda: self.start("uninstall"))
+        self.remove.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.check = ttk.Button(row, text="Проверить CDN", command=lambda: self.start("diagnose"))
+        self.check.pack(side="left", fill="x", expand=True, padx=(4, 0))
+        self.buttons = [self.install, self.remove, self.check]
+        self.status = tk.StringVar(value="Готово. Перед установкой полностью закройте Spotify.")
+        ttk.Label(frame, textvariable=self.status, wraplength=590).pack(anchor="w", pady=(12, 7))
+        self.progress = ttk.Progressbar(frame, mode="indeterminate")
+        self.progress.pack(fill="x", pady=(0, 9))
+        log_frame = ttk.Frame(frame)
+        log_frame.pack(fill="both", expand=True)
+        self.log = tk.Text(log_frame, height=10, bg="#222222", fg="#eeeeee", insertbackground="#eeeeee",
+                           relief="flat", padx=9, pady=9, wrap="word", state="disabled")
+        scroll = ttk.Scrollbar(log_frame, orient="vertical", command=self.log.yview)
+        self.log.configure(yscrollcommand=scroll.set)
+        self.log.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        ttk.Label(frame, text="Неофициальный инструмент. Журнал остаётся на этом компьютере.",
+                  style="Muted.TLabel", wraplength=590).pack(anchor="w", pady=(9, 0))
+        root.after(80, self.poll)
+
+    def append(self, line):
+        line = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", str(line))
+        self.log.configure(state="normal")
+        self.log.insert("end", line + "\n")
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+    def start(self, action):
+        if self.busy:
+            return
+        if action != "diagnose":
+            prompt = ("Установить Spicetify при необходимости и применить расширение? "
+                      "Spotify должен быть полностью закрыт." if action == "install"
+                      else "Удалить только CDN Fix, сохранив Spicetify и другие расширения? "
+                           "Spotify должен быть закрыт.")
+            if not messagebox.askyesno("Подтверждение", prompt, parent=self.root):
+                return
+        self.busy = True
+        for button in self.buttons:
+            button.state(["disabled"])
+        self.status.set("Выполняется операция…")
+        self.progress.start(12)
+        self.append(f"\n=== {action} ===")
+        threading.Thread(target=self.worker, args=(action,), daemon=True).start()
+
+    def worker(self, action):
+        emit = lambda line: self.events.put(("log", line))
+        try:
+            if action == "diagnose":
+                results = []
+                for host in backend.HOSTS:
+                    ok, detail = backend.probe(host)
+                    results.append(ok)
+                    emit(f"{host}: {'OK' if ok else 'FAIL'} — {detail}")
+                self.events.put(("done", "Диагностика завершена. " +
+                                 ("Есть доступный альтернативный CDN." if any(results[1:]) else
+                                  "Альтернативные CDN недоступны.")))
+            else:
+                backend.run_action(action, emit)
+                self.events.put(("done", "Операция завершена. Откройте Spotify и проверьте результат."))
+        except Exception as exc:
+            self.events.put(("error", str(exc)))
+
+    def poll(self):
+        try:
+            while True:
+                kind, value = self.events.get_nowait()
+                if kind == "log":
+                    self.append(value)
+                else:
+                    self.busy = False
+                    self.progress.stop()
+                    for button in self.buttons:
+                        button.state(["!disabled"])
+                    self.deps.set(backend.dependency_status())
+                    self.status.set(value if kind == "done" else "Ошибка. Подробности в журнале.")
+                    self.append(value)
+                    if kind == "error":
+                        hint = ("\nЕсли macOS запретила запись, проверьте «Конфиденциальность и безопасность → "
+                                "Управление приложениями», затем перезапустите установщик."
+                                if platform.system() == "Darwin" else "")
+                        messagebox.showerror("Операция не выполнена", value + hint, parent=self.root)
+        except queue.Empty:
+            pass
+        self.root.after(80, self.poll)
+
+    def close(self):
+        if self.busy:
+            messagebox.showinfo("Выполняется операция", "Дождитесь окончания операции, чтобы не прервать запись файлов.",
+                                parent=self.root)
+        else:
+            self.root.destroy()
+
+def main():
+    if "--self-test" in sys.argv:
+        return 0 if backend.payload_ok() and tk.TkVersion >= 8.6 else 1
+    root = tk.Tk()
+    App(root)
+    root.mainloop()
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
