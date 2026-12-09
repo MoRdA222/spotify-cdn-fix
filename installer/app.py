@@ -1,21 +1,36 @@
 """A small graphical front end for the existing, user-reviewed CLI installers."""
 import platform
+import os
+import subprocess
 import queue
 import re
 import sys
 import threading
 import tkinter as tk
+import webbrowser
 from tkinter import ttk, messagebox
 import backend
+from session_log import SessionLog
 
 class App:
     def __init__(self, root):
         self.root = root
         self.events = queue.Queue()
         self.busy = False
+        self.session_log = None
+        self.log_failure = None
+        try:
+            self.session_log = SessionLog()
+        except OSError as exc:
+            self.log_failure = str(exc)
         root.title("Spotify CDN Fix")
-        root.geometry("670x580")
-        root.minsize(580, 490)
+        root.geometry("740x690")
+        root.minsize(650, 600)
+        if platform.system() == "Windows":
+            try:
+                root.iconbitmap(str(backend.ROOT / "assets" / "installer.ico"))
+            except tk.TclError:
+                pass
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.configure(bg="#141414")
         style = ttk.Style(root)
@@ -27,16 +42,19 @@ class App:
         style.configure("Accent.TButton", background="#1ed760", foreground="#101010",
                         font=("TkDefaultFont", 12, "bold"), padding=12)
         style.map("Accent.TButton", background=[("disabled", "#444444"), ("active", "#46e481")])
-        style.configure("TButton", padding=9)
+        style.configure("TButton", background="#303030", foreground="#eeeeee", padding=10)
+        style.map("TButton", background=[("disabled", "#242424"), ("active", "#454545")],
+                  foreground=[("disabled", "#888888")])
+        style.configure("Accent.TButton", background="#1ed760", foreground="#101010",
+                        font=("TkDefaultFont", 12, "bold"), padding=12)
+        style.configure("Horizontal.TProgressbar", background="#1ed760", troughcolor="#303030")
         frame = ttk.Frame(root, padding=24)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text="Spotify CDN Fix", style="Title.TLabel").pack(anchor="w")
         ttk.Label(frame, text=f"Установщик {backend.VERSION}  •  ядро {backend.CORE_VERSION}",
                   style="Muted.TLabel").pack(anchor="w", pady=(3, 13))
-        ttk.Label(frame, text="Восстановление обложек Spotify без настройки VPN и роутера.",
-                  wraplength=590).pack(anchor="w")
-        self.deps = tk.StringVar(value=backend.dependency_status())
-        ttk.Label(frame, textvariable=self.deps, wraplength=590, style="Muted.TLabel").pack(anchor="w", pady=(9, 12))
+        self.deps = tk.StringVar(value="Проверка окружения…")
+        ttk.Label(frame, textvariable=self.deps, wraplength=650, style="Muted.TLabel").pack(anchor="w", pady=(9, 12))
         self.install = ttk.Button(frame, text="Установить / восстановить", style="Accent.TButton",
                                   command=lambda: self.start("install"))
         self.install.pack(fill="x", pady=(0, 8))
@@ -46,8 +64,23 @@ class App:
         self.remove.pack(side="left", fill="x", expand=True, padx=(0, 4))
         self.check = ttk.Button(row, text="Проверить CDN", command=lambda: self.start("diagnose"))
         self.check.pack(side="left", fill="x", expand=True, padx=(4, 0))
-        self.buttons = [self.install, self.remove, self.check]
-        self.status = tk.StringVar(value="Готово. Перед установкой полностью закройте Spotify.")
+        tools = ttk.Frame(frame)
+        tools.pack(fill="x", pady=(8, 0))
+        self.launch = ttk.Button(tools, text="Запустить Spotify", command=lambda: self.start("launch"))
+        self.launch.pack(side="left", expand=True, fill="x", padx=(0, 4))
+        self.refresh = ttk.Button(tools, text="Обновить статус", command=lambda: self.start("refresh"))
+        self.refresh.pack(side="left", expand=True, fill="x", padx=4)
+        self.copy = ttk.Button(tools, text="Копировать журнал", command=self.copy_log)
+        self.copy.pack(side="left", expand=True, fill="x", padx=(4, 0))
+        links = ttk.Frame(frame)
+        links.pack(fill="x", pady=(6, 0))
+        if platform.system() == "Windows":
+            ttk.Button(links, text="Скачать обычный Spotify с официального сайта",
+                       command=lambda: webbrowser.open("https://www.spotify.com/download/windows/")).pack(side="left")
+        ttk.Button(links, text="Открыть папку журналов",
+                   command=self.open_logs).pack(side="right")
+        self.buttons = [self.install, self.remove, self.check, self.launch, self.refresh]
+        self.status = tk.StringVar(value="Готово. Выберите действие.")
         ttk.Label(frame, textvariable=self.status, wraplength=590).pack(anchor="w", pady=(12, 7))
         self.progress = ttk.Progressbar(frame, mode="indeterminate")
         self.progress.pack(fill="x", pady=(0, 9))
@@ -59,12 +92,43 @@ class App:
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        ttk.Label(frame, text="Неофициальный инструмент. Журнал остаётся на этом компьютере.",
+        ttk.Label(frame, text="Неофициальный инструмент.",
                   style="Muted.TLabel", wraplength=590).pack(anchor="w", pady=(9, 0))
+        if self.session_log:
+            self.append("Файл журнала: " + str(self.session_log.path))
+            self.append("Установщик " + backend.VERSION + " / ядро " + backend.CORE_VERSION)
+        else:
+            self.append("Журнал не сохраняется в файл: " + (self.log_failure or "неизвестная ошибка"))
         root.after(80, self.poll)
+        root.after(100, lambda: self.start("refresh"))
+
+    def open_logs(self):
+        try:
+            from session_log import log_directory
+            directory = log_directory()
+            directory.mkdir(parents=True, exist_ok=True)
+            if platform.system() == "Windows":
+                os.startfile(str(directory))
+            elif platform.system() == "Darwin":
+                subprocess.run(["/usr/bin/open", str(directory)], check=True)
+            else:
+                raise RuntimeError("Неподдерживаемая ОС")
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+            messagebox.showerror("Не удалось открыть папку", str(exc), parent=self.root)
+
+    def copy_log(self):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self.log.get("1.0", "end-1c"))
+        self.status.set("Журнал скопирован.")
 
     def append(self, line):
         line = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", str(line))
+        if self.session_log:
+            try:
+                self.session_log.append(line)
+            except OSError as exc:
+                self.session_log = None
+                line += "\nЖурнал больше не сохраняется в файл: " + str(exc)
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
         self.log.see("end")
@@ -73,11 +137,16 @@ class App:
     def start(self, action):
         if self.busy:
             return
-        if action != "diagnose":
-            prompt = ("Установить Spicetify при необходимости и применить расширение? "
-                      "Spotify должен быть полностью закрыт." if action == "install"
-                      else "Удалить только CDN Fix, сохранив Spicetify и другие расширения? "
-                           "Spotify должен быть закрыт.")
+        if action in ("install", "uninstall"):
+            prompt = ("Установить Spicetify при необходимости и применить исправление?"
+                      if action == "install" else
+                      "Удалить только CDN Fix, сохранив Spicetify и другие расширения?")
+            if platform.system() == "Windows":
+                prompt += ("\n\nЕсли Spotify открыт, он будет закрыт. "
+                           "Если обычное завершение не сработает, процессы будут остановлены принудительно. "
+                           "Воспроизведение прервётся.")
+            else:
+                prompt += "\n\nПеред продолжением полностью закройте Spotify."
             if not messagebox.askyesno("Подтверждение", prompt, parent=self.root):
                 return
         self.busy = True
@@ -91,7 +160,13 @@ class App:
     def worker(self, action):
         emit = lambda line: self.events.put(("log", line))
         try:
-            if action == "diagnose":
+            if action == "refresh":
+                self.events.put(("state", backend.status_lines()))
+                self.events.put(("done", "Статус обновлён."))
+            elif action == "launch":
+                backend.open_spotify()
+                self.events.put(("done", "Команда запуска Spotify отправлена."))
+            elif action == "diagnose":
                 results = []
                 for host in backend.HOSTS:
                     ok, detail = backend.probe(host)
@@ -101,8 +176,12 @@ class App:
                                  ("Есть доступный альтернативный CDN." if any(results[1:]) else
                                   "Альтернативные CDN недоступны.")))
             else:
-                backend.run_action(action, emit)
-                self.events.put(("done", "Операция завершена. Откройте Spotify и проверьте результат."))
+                backend.run_action(action, emit, close_spotify=platform.system() == "Windows")
+                try:
+                    self.events.put(("state", backend.status_lines()))
+                except Exception as exc:
+                    emit("Не удалось обновить статус: " + str(exc))
+                self.events.put(("done", "Операция завершена. Запустите Spotify и проверьте результат."))
         except Exception as exc:
             self.events.put(("error", str(exc)))
 
@@ -112,12 +191,13 @@ class App:
                 kind, value = self.events.get_nowait()
                 if kind == "log":
                     self.append(value)
+                elif kind == "state":
+                    self.deps.set(value)
                 else:
                     self.busy = False
                     self.progress.stop()
                     for button in self.buttons:
                         button.state(["!disabled"])
-                    self.deps.set(backend.dependency_status())
                     self.status.set(value if kind == "done" else "Ошибка. Подробности в журнале.")
                     self.append(value)
                     if kind == "error":
@@ -138,7 +218,8 @@ class App:
 
 def main():
     if "--self-test" in sys.argv:
-        return 0 if backend.payload_ok() and tk.TkVersion >= 8.6 else 1
+        icon_ok = platform.system() != "Windows" or (backend.ROOT / "assets/installer.ico").is_file()
+        return 0 if backend.payload_ok() and icon_ok and tk.TkVersion >= 8.6 else 1
     root = tk.Tk()
     App(root)
     root.mainloop()

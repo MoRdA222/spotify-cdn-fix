@@ -1,9 +1,17 @@
+param([switch]$CloseSpotify)
 $ErrorActionPreference = 'Stop'
-if (Get-Process Spotify -ErrorAction SilentlyContinue) { throw 'Quit Spotify completely first.' }
+. (Join-Path $PSScriptRoot 'windows-common.ps1')
+Initialize-CDNConsole
+$state = Get-CDNSpotifyState
+Assert-CDNDesktop $state
+if (-not (Get-Command spicetify -ErrorAction SilentlyContinue)) { Write-Host 'Spicetify not installed. Nothing to remove.'; exit 0 }
+Stop-CDNSpotify -Allowed:$CloseSpotify
+Write-Host '[2] Disabling CDN Fix...'
 $config = (& spicetify -c | Select-Object -Last 1).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $config) { throw 'Cannot locate Spicetify configuration.' }
 & spicetify config extensions spotify-cdn-fix.js-
 if ($LASTEXITCODE -ne 0) { throw 'Cannot disable extension.' }
+Write-Host '[3] Applying configuration...'
 & spicetify apply
 if ($LASTEXITCODE -ne 0) { throw 'Cannot apply configuration.' }
 $file = Join-Path (Split-Path $config -Parent) 'Extensions/spotify-cdn-fix.js'
