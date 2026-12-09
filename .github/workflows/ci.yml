@@ -20,7 +20,7 @@ jobs:
       - run: node --check legacy/spotify-cdn-fix-v0.1.0.js
       - run: node --test tests/extension.test.cjs
       - if: runner.os != 'Windows'
-        run: bash -n scripts/install-macos.sh scripts/uninstall-macos.sh
+        run: bash -n scripts/install-macos.sh && bash -n scripts/uninstall-macos.sh
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
