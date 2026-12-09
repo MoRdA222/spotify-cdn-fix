@@ -5,11 +5,11 @@ function Invoke-Spicetify {
 }
 if (Get-Process Spotify -ErrorAction SilentlyContinue) { throw 'Quit Spotify completely and rerun.' }
 if (-not (Get-Command spicetify -ErrorAction SilentlyContinue)) {
-    winget install --id Spicetify.Spicetify --exact
+    winget install --id Spicetify.Spicetify --exact --accept-package-agreements --accept-source-agreements --disable-interactivity
     if ($LASTEXITCODE -ne 0) { throw 'Installation failed.' }
+    $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User') + ';' + (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links') + ';' + (Join-Path $env:LOCALAPPDATA 'spicetify')
     if (-not (Get-Command spicetify -ErrorAction SilentlyContinue)) {
-        Write-Host 'Reopen PowerShell and run this script again.'
-        exit 0
+        throw 'Spicetify installed but not yet on PATH. Restart the installer and retry.'
     }
 }
 $config = (& spicetify -c | Select-Object -Last 1).Trim()

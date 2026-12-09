@@ -2,15 +2,15 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ "$(uname -s)" == Darwin ]] || { echo "macOS only"; exit 1; }
-if ! command -v spicetify >/dev/null; then
-  command -v brew >/dev/null || { echo "Install Homebrew first: https://brew.sh"; exit 1; }
-  brew install spicetify-cli
-fi
 if pgrep -x Spotify >/dev/null; then
   echo "Quit Spotify (Cmd+Q), then rerun this script."; exit 1
 fi
 app="${SPOTIFY_RESOURCES:-/Applications/Spotify.app/Contents/Resources}"
 [[ -d "$app/Apps" ]] || { echo "Spotify not found: $app"; exit 1; }
+if ! command -v spicetify >/dev/null; then
+  command -v brew >/dev/null || { echo "Install Homebrew first: https://brew.sh"; exit 1; }
+  brew install spicetify-cli
+fi
 spicetify config spotify_path "$app"
 config="$(spicetify -c)"
 ext="$(dirname "$config")/Extensions"
