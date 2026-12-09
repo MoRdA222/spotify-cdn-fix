@@ -5,6 +5,14 @@ function Initialize-CDNConsole {
     try { [Console]::OutputEncoding = $utf8 } catch { }
 }
 
+function Assert-CDNStandardUser {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Do not run as administrator or root'
+    }
+}
+
 function Get-CDNSpotifyState {
     $store = @(Get-AppxPackage -Name SpotifyAB.SpotifyMusic -ErrorAction Stop).Count -gt 0
     $candidates = @(

@@ -1,49 +1,44 @@
 # Spotify CDN Fix
 
-Unofficial Spicetify extension for missing Spotify artwork. Rewrites HTTPS image URLs from i.scdn.co to an alternative Spotify CDN. No proxy, VPN, router changes, credentials or telemetry.
+Unofficial Spicetify extension and graphical patch manager for missing Spotify artwork. Rewrites common HTTPS image URLs to alternate Spotify CDNs. No proxy, VPN, router or DNS changes, credentials or telemetry.
 
-## Status
+## Version and downloads
 
-v0.2.1 core was manually validated on macOS (277 rewritten attributes, 174 internal URI replacements, 116 load events, zero recorded fallback events/errors). The v0.3.0-preview.1 graphical installer is experimental. Windows and packaged installers still require live validation.
+Installer v0.3.0; core v0.2.1. Based on preview.5, whose package builds and manual control test passed. Final packages are published only after their own build checks. [Releases](https://github.com/MoRdA222/spotify-cdn-fix/releases) · [Русская инструкция](docs/README.ru.md)
 
-## Install from a local checkout
+| Platform | Package | Requirement |
+| --- | --- | --- |
+| Windows x64 | Spotify-CDN-Fix-0.3.0-Setup-x64.exe | Standard desktop Spotify, winget if Spicetify is absent |
+| macOS Apple Silicon | Spotify-CDN-Fix-0.3.0-macos-arm64.dmg | Homebrew if Spicetify is absent |
 
-Requires the desktop Spotify application and Spicetify (the scripts can install it via Homebrew or winget). Start Spotify at least once, then quit it fully. Use the standard Spotify installer, not Microsoft Store. Review scripts before running. Private repository access is required.
+Intel Mac and Microsoft Store Spotify are not supported by these packages. Private repository access is required. The EXE is a standalone patch manager, not an MSI. Packages have no trusted developer signature/notarization. Verify SHA256; do not disable system security.
 
-macOS:
-```sh
-bash scripts/install-macos.sh
-```
+## Windows installation
 
-If macOS denies writing to the application, allow your terminal under System Settings > Privacy & Security > App Management, reopen it and retry. Do not disable SIP or run Spicetify with sudo.
+Download the EXE and its SHA256 file from Releases. Check with `Get-FileHash -Algorithm SHA256 .\Spotify-CDN-Fix-0.3.0-Setup-x64.exe` and compare with the published value. Start the official standard Spotify client at least once and sign in. Run CDN Fix as a normal user. Click Install / Repair and approve closure of Spotify if prompted. The installer may force-close remaining Spotify processes after consent. Open Spotify and check artwork. If Store Spotify is detected, remove that variant manually and install the standard client from spotify.com; no automatic Store removal.
 
-Windows (PowerShell):
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
-```
+## macOS: first launch and permissions
 
-Open Spotify and test unfamiliar albums with VPN off. If desired, enable diagnostics with `spicetify enable-devtools`, open DevTools (Cmd+Option+I / Ctrl+Shift+I) and type `spotifyCdnFix.report()` manually.
+1. Download the matching DMG from [GitHub Releases](https://github.com/MoRdA222/spotify-cdn-fix/releases) once published (Apple Silicon: arm64 only; Intel is not supported by the packaged installer). If using an Actions artifact, extract the ZIP first. Verify the DMG against its accompanying SHA256 file (`shasum -a 256 -c <filename>.dmg.sha256`, substituting the actual filename), mount the DMG and copy Spotify CDN Fix to Applications. A matching checksum checks integrity, not developer identity.
+2. Open Spotify CDN Fix from Applications as a normal user. The installer is not signed with a trusted Developer ID or notarized. If macOS only reports that the developer cannot be verified, and you have verified and trust this specific build, open System Settings → Privacy & Security → Security → Open Anyway, then confirm. If the button is missing, attempt to open the app again first. Do not override malware or damaged-app warnings. See [Apple's guidance](https://support.apple.com/en-us/102445).
+3. Start the official Spotify desktop client at least once, sign in and quit with Cmd+Q. Homebrew must already be installed if Spicetify is absent. The installer installs Spicetify when needed.
+4. Click Install / Repair. macOS may ask whether Spotify CDN Fix can update other applications, because Spicetify modifies Spotify's application files. Allow this specific request if you trust the installer. If access was denied, open System Settings → Privacy & Security → App Management and enable Spotify CDN Fix. For command-line installation, enable the terminal application actually used instead. Follow the operating system's instructions if it requires relaunching the app; then retry with Spotify closed.
+5. Launch Spotify and inspect artwork with VPN off. Use Check CDN to distinguish original CDN failures from alternative endpoint availability. Configuration status alone does not prove runtime success. Use Open logs folder for local logs.
 
-## Repair after Spotify updates
-Close Spotify and run `spicetify backup apply` (if version mismatch persists, upgrade Spicetify first and follow its official troubleshooting guide). There is no background updater.
+App Management is distinct from the permission to open an unnotarized app. It permits changes to other applications, not just Spotify. Full Disk Access, Accessibility, Screen Recording, Contacts, microphone, camera and broad System & App Protection Override are not required by this installer. Do not grant unrelated permissions, disable Gatekeeper or SIP, remove quarantine attributes, or use sudo to run the installer or Spicetify. If the requested permission is unclear or broader than App Management, stop and inspect the exact system prompt. You can revoke App Management access after successful installation; grant it again only if needed for repair/removal. New unsigned builds may prompt again.
 
-## Uninstall
-Close Spotify. macOS: `bash scripts/uninstall-macos.sh`. Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-windows.ps1`. Other extensions are retained. For full removal of all Spicetify modifications, use `spicetify restore`.
+Local logs are kept in `~/Library/Logs/SpotifyCDNFix`. They are not automatically uploaded and may contain usernames, local paths or third-party command output; review before sharing.
 
-## Limitations
-Only common DOM artwork URLs are rewritten. Native requests, CSS stylesheets, early requests and picture source fallback may not be covered. Counters represent events, not unique images. No guarantee that alternative endpoints stay available. Spotify updates may break modifications. Not affiliated with Spotify or Spicetify.
+References: [Apple Privacy & Security settings](https://support.apple.com/en-us/guide/mac-help/mchl211c911f/mac).
 
-## Development
-Node 20+; run `node --test tests/*.test.cjs`. No dependencies.
+## Usage and removal
 
-[Русская инструкция](docs/README.ru.md) · [Spicetify docs](https://spicetify.app/docs/)
+Check CDN tests the original and both alternate image endpoints. Configuration status alone does not prove that the extension loaded. After a Spotify update, quit Spotify and use Install / Repair; if compatibility fails, update Spicetify and consult its official documentation. Remove extension disables only CDN Fix; Spicetify and other extensions remain. For full restoration use `spicetify restore` as a normal user. No background service or updater.
 
-## Graphical installer preview
+Windows logs: `%LOCALAPPDATA%\SpotifyCDNFix\logs`; macOS logs: `~/Library/Logs/SpotifyCDNFix`. Use Open logs folder. Each session has its own UTF-8 file; logs are local and retained until manually removed.
 
-Download the matching artifact from the [Desktop installer workflow](https://github.com/MoRdA222/spotify-cdn-fix/actions/workflows/installer.yml). Extract the Actions ZIP first. macOS: choose arm64 (Apple Silicon) or x64 (Intel), open the DMG and copy the app to Applications. Windows: run the x64 EXE. The executable is a graphical patch manager, not an MSI or system-wide installer. Both include Python/Tk and the core extension; Homebrew (macOS) or winget (Windows) must already be available if Spicetify is absent. Quit Spotify first. Install/repair, remove only the extension, or test three CDN image endpoints. No administrator privileges requested by this app; dependency installers may prompt independently. The builds are not notarized or signed with a trusted developer certificate; review the source and SHA256, use normal OS approval mechanisms only if you trust the build. Do not disable Gatekeeper, SIP, SmartScreen or antivirus. macOS App Management permission may need to be granted to the GUI rather than Terminal. No automatic background updater or public release yet. Test binaries are Actions artifacts, not GitHub Release assets.
+## CLI and development
 
-## Windows preview.2
-Preview.1 was manually tested with the standard Windows Spotify client: installation, artwork and removal worked. Preview.2 adds consent-based graceful closure (with forced termination if needed), Store/desktop preflight, UTF-8 PowerShell output, local status, launch/copy buttons and icon. Store removal is manual. Status describes default Spicetify configuration, not proof that Spotify has loaded the extension. Download from the [Windows preview workflow](https://github.com/MoRdA222/spotify-cdn-fix/actions/workflows/windows-preview.yml). This branch builds Windows only; macOS remains on preview.1 for now. Preview.2 requires live retesting.
+From a local checkout, after quitting Spotify: macOS `bash scripts/install-macos.sh` or `bash scripts/uninstall-macos.sh`; Windows `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1` or the corresponding uninstall script. Do not use elevated privileges. For diagnostics enable DevTools with `spicetify enable-devtools`, then manually enter `spotifyCdnFix.report()`. Node tests: `node --test tests/extension.test.cjs`; Python tests: `python -m unittest discover -s installer -p "test_*.py"`.
 
-## Windows preview.3
-The installer now writes a separate UTF-8 log for each session to `%LOCALAPPDATA%\SpotifyCDNFix\logs`. Use **Open logs folder** to access files. Logs are local and retained until manually deleted; they may include local paths and dependency command output. No automatic upload. If a file cannot be written, the in-window log remains usable. Core 0.2.1 and patch scripts are unchanged.
+Only common DOM artwork URLs are rewritten; native requests, CSS stylesheets and early requests may not be covered. Counters represent events, not unique images. Alternate CDNs and Spotify/Spicetify compatibility may change. Not affiliated with Spotify or Spicetify. [Spicetify documentation](https://spicetify.app/docs/) · [Changelog](CHANGELOG.md).

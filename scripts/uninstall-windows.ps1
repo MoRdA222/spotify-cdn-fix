@@ -2,6 +2,7 @@ param([switch]$CloseSpotify)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'windows-common.ps1')
 Initialize-CDNConsole
+Assert-CDNStandardUser
 $state = Get-CDNSpotifyState
 Assert-CDNDesktop $state
 if (-not (Get-Command spicetify -ErrorAction SilentlyContinue)) { Write-Host 'Spicetify not installed. Nothing to remove.'; exit 0 }

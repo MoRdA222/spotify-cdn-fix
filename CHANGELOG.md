@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0 (first stable installer)
+- Promote tested preview.5 with no functional changes to core or patch scripts.
+- Windows x64 and macOS Apple Silicon ARM64 only; local UTF-8 session logs, status, CDN diagnostics, install/repair and removal.
+- Document permissions, prerequisites, limitations and normal-user operation.
+- Publish verified EXE, DMG and SHA256 checksums after successful package builds. No trusted signing/notarization; no background updater.
+- Core v0.2.1 unchanged.
+
+## 0.3.0-preview.5 (release preparation)
+- Limit packaged release targets to Windows x64 and macOS Apple Silicon arm64. No new Intel DMG.
+- Translate the macOS running-Spotify safeguard into a clear Cmd+Q message for install and removal; retain manual closure.
+- Record successful manual ARM64 preview.4 installation/removal/reinstallation and local log checks.
+- Core v0.2.1 unchanged. New build pending.
+
+## 0.3.0-preview.4 (desktop development)
+- Integrate Windows preview.3 UI and persistent logs into macOS builds.
+- Block elevated patch operations in GUI and platform scripts; clear progress after operations.
+- Show macOS Spotify version and extension configuration; retain manual close on Mac.
+- Build and validate native macOS ARM64, Intel and Windows x64 packages. No public release.
+- Core v0.2.1 unchanged.
+
 ## 0.3.0-preview.3 (Windows development)
 - Remove descriptive line and simplify footer.
 - Store each installer session in a local UTF-8 log with timestamps; add Open logs folder button. Copy log still works. Log write failure is shown without blocking patching.
