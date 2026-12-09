@@ -53,3 +53,51 @@ test('observer fixes bypassed native assignments without double counting', () =>
   mutate([{type:'attributes',target:img}]); mutate([{type:'attributes',target:img}]);
   assert.equal(img.src,primary); assert.equal(stats.replaced,1);
 });
+
+const artworkId = 'ab67616d00001e02ff9ca10b55ce82ae553c8228';
+const nativeImage = 'spotify:image:' + artworkId;
+const alternateImage = 'https://image-cdn-ak.spotifycdn.com/image/' + artworkId;
+test('internal Spotify image URI rewritten before src assignment', () => {
+  const { Image, stats } = setup(); const img = new Image();
+  img.src = nativeImage;
+  assert.equal(img.src, alternateImage);
+  assert.equal(stats.nativeReplaced, 1);
+  assert.equal(stats.replaced, 1);
+});
+test('internal image URI works in srcset, attribute and CSS paths', () => {
+  const { Image, Element, stats } = setup(); const img = new Image();
+  img.srcset = nativeImage + ' 1x, ' + nativeImage + ' 2x';
+  assert.equal(img.srcset, alternateImage + ' 1x, ' + alternateImage + ' 2x');
+  img.setAttribute('src', nativeImage);
+  assert.equal(img.getAttribute('src'), alternateImage);
+  const div = new Element();
+  div.setAttribute('style', 'background-image:url("' + nativeImage + '")');
+  assert.equal(div.getAttribute('style'), 'background-image:url("' + alternateImage + '")');
+  assert.equal(stats.nativeReplaced, 4);
+});
+test('observer catches internal image URIs and does not rewrite twice', () => {
+  const { Image, mutate, stats } = setup(); const img = new Image();
+  img.attrs.src = nativeImage;
+  mutate([{type:'attributes',target:img}]);
+  mutate([{type:'attributes',target:img}]);
+  assert.equal(img.src, alternateImage);
+  assert.equal(stats.nativeReplaced, 1);
+});
+test('leave non-image Spotify URIs, malformed IDs and embedded encoded URLs alone', () => {
+  const { Image, stats } = setup(); const img = new Image();
+  for (const value of ['spotify:track:' + artworkId, 'spotify:image:abc',
+    nativeImage + 'a', 'https://example.test/?image=' + nativeImage,
+    'https%3A%2F%2Fi.scdn.co%2Fimage%2F' + artworkId]) {
+    img.src = value; assert.equal(img.src, value);
+  }
+  assert.equal(stats.nativeReplaced, 0);
+});
+test('internal image URI can use the alternate CDN fallback', () => {
+  const { Image, events, stats } = setup(); const img = new Image();
+  img.src = nativeImage;
+  events.error({target:img});
+  assert.equal(img.src, 'https://image-cdn-fa.spotifycdn.com/image/' + artworkId);
+  assert.equal(stats.fallback,1);
+  events.load({target:img});
+  assert.equal(stats.loaded,1);
+});

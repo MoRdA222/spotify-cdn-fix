@@ -1,17 +1,23 @@
 (() => {
     "use strict";
     if (window.spotifyCdnFix) return;
-    const VERSION = "0.2.0";
+    const VERSION = "0.2.1";
     const PRIMARY = "image-cdn-ak.spotifycdn.com";
     const FALLBACK = "image-cdn-fa.spotifycdn.com";
     const ORIGINAL = /https:\/\/i\.scdn\.co(?=\/image\/)/gi;
-    const stats = { version: VERSION, replaced: 0, fallback: 0, loaded: 0, errors: 0 };
+    // Spotify internal image URIs contain a 40-character hex artwork identifier.
+    const INTERNAL = /(^|[\s("',])spotify:image:([0-9a-f]{40})(?=$|[\s)"',])/gi;
+    const stats = { version: VERSION, replaced: 0, nativeReplaced: 0, fallback: 0, loaded: 0, errors: 0 };
     const seenErrors = new WeakMap();
     const selector = "img, source, [style]";
     const attributes = ["src", "srcset", "style"];
     function rewrite(value) {
         if (typeof value !== "string") return value;
-        const next = value.replace(ORIGINAL, "https://" + PRIMARY);
+        const next = value.replace(ORIGINAL, "https://" + PRIMARY)
+            .replace(INTERNAL, (_, prefix, id) => {
+                stats.nativeReplaced++;
+                return prefix + "https://" + PRIMARY + "/image/" + id;
+            });
         if (next !== value) stats.replaced++;
         return next;
     }
