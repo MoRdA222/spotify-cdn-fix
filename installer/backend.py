@@ -1,12 +1,13 @@
 """Local installer helpers. No persistent service, no network reconfiguration."""
 import os
+import json
 import platform
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.3.0-preview.1"
+VERSION = "0.3.0-preview.2"
 CORE_VERSION = "0.2.1"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 HOSTS = ("i.scdn.co", "image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com")
@@ -41,12 +42,12 @@ def child_env(system=None):
 def payload_ok():
     expected = ("src/spotify-cdn-fix.js", "scripts/install-macos.sh",
                 "scripts/uninstall-macos.sh", "scripts/install-windows.ps1",
-                "scripts/uninstall-windows.ps1")
+                "scripts/uninstall-windows.ps1", "scripts/windows-common.ps1", "scripts/windows-status.ps1")
     return all((ROOT / p).is_file() for p in expected) and (
         'const VERSION = "' + CORE_VERSION + '";'
     ) in (ROOT / expected[0]).read_text(encoding="utf-8")
 
-def action_command(action, system=None):
+def action_command(action, system=None, close_spotify=False):
     system = system or platform.system()
     if action not in ("install", "uninstall"):
         raise ValueError("Unknown action")
@@ -54,17 +55,20 @@ def action_command(action, system=None):
         return ["/bin/bash", str(ROOT / "scripts" / (action + "-macos.sh"))]
     if system == "Windows":
         powershell = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-        return [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                "Bypass", "-File", str(ROOT / "scripts" / (action + "-windows.ps1"))]
+        command = [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                   "Bypass", "-File", str(ROOT / "scripts" / (action + "-windows.ps1"))]
+        if close_spotify:
+            command.append("-CloseSpotify")
+        return command
     raise RuntimeError("Supported systems: macOS and Windows")
 
 def startup_flags():
     return getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
-def run_action(action, emit):
+def run_action(action, emit, close_spotify=False):
     if not payload_ok():
         raise RuntimeError("Installer payload missing or version mismatch.")
-    with subprocess.Popen(action_command(action), env=child_env(), cwd=str(ROOT),
+    with subprocess.Popen(action_command(action, close_spotify=close_spotify), env=child_env(), cwd=str(ROOT),
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                           errors="replace", creationflags=startup_flags()) as process:
@@ -99,3 +103,52 @@ def dependency_status():
     env = child_env()
     found = shutil.which("spicetify", path=env["PATH"])
     return "Spicetify: " + ("обнаружен" if found else "не найден; установщик попробует установить")
+
+
+def windows_state():
+    if platform.system() != "Windows":
+        return {}
+    command = action_command("install")
+    command[-1] = str(ROOT / "scripts/windows-status.ps1")
+    result = subprocess.run(command, env=child_env(), capture_output=True, text=True,
+                            encoding="utf-8-sig", errors="replace", timeout=25,
+                            creationflags=startup_flags())
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or "Не удалось проверить Spotify.")
+    state = json.loads(result.stdout)
+    if not isinstance(state, dict):
+        raise RuntimeError("Неверный формат состояния Spotify.")
+    return state
+
+def status_lines():
+    if platform.system() != "Windows":
+        return dependency_status()
+    state = windows_state()
+    if state.get("desktop"):
+        spotify = "Spotify: обычная версия " + (state.get("version") or "")
+        if state.get("store"):
+            spotify += " • также установлен Microsoft Store"
+        if not state.get("prefs"):
+            spotify += " • требуется первый запуск"
+    elif state.get("store"):
+        spotify = "Spotify: Microsoft Store — необходим обычный клиент"
+    else:
+        spotify = "Spotify: обычная версия не найдена"
+    registration = ("в конфигурации включено" if state.get("registered") else "в конфигурации не включено")
+    if state.get("extensionVersion"):
+        registration += " • файл " + state["extensionVersion"]
+    elif state.get("registered"):
+        registration += " • файл отсутствует, требуется восстановление"
+    running = "запущен" if state.get("running") else "закрыт"
+    return spotify + " • " + running + "\n" + dependency_status() + "\nCDN Fix: " + registration
+
+def open_spotify():
+    if platform.system() == "Windows":
+        state = windows_state()
+        if not state.get("desktop"):
+            raise RuntimeError("Обычная версия Spotify не найдена.")
+        subprocess.Popen([state["desktop"]], env=child_env(), creationflags=startup_flags())
+    elif platform.system() == "Darwin":
+        subprocess.run(["/usr/bin/open", "-a", "Spotify"], check=True)
+    else:
+        raise RuntimeError("Unsupported system")

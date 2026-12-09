@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-preview.2 (Windows development)
+- Confirmed close/force-stop for installation and removal; CLI still requires manual close unless explicitly opted in.
+- Detect Microsoft Store, locate standard Spotify and check preferences before patching.
+- UTF-8 PowerShell output, configuration status, launch and copy-log controls, improved styling and original icon.
+- Windows-only preview build; core 0.2.1 unchanged.
+- Preview.1 manual Windows installation/artwork/removal passed after migration from Store. Preview.2 requires live retest.
+
 ## 0.3.0-preview.1 (development)
 - Graphical installer/repair, extension removal, CDN probe and local log.
 - PyInstaller builds for macOS arm64/x64 DMG and Windows x64 EXE; SHA256 and packaged payload self-test.
