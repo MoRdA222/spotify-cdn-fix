@@ -4,14 +4,14 @@ Unofficial Spicetify extension and graphical patch manager for missing Spotify a
 
 ## Version and downloads
 
-Installer v0.3.0; core v0.2.1. Based on preview.5, whose package builds and manual control test passed. Final packages are published only after their own build checks. [Releases](https://github.com/MoRdA222/spotify-cdn-fix/releases) · [Русская инструкция](docs/README.ru.md)
+Installer v0.3.0; core v0.2.1. Based on preview.5, whose package builds and manual control test passed. Final packages are available in GitHub Releases. [Releases](https://github.com/MoRdA222/spotify-cdn-fix/releases) · [Русская инструкция](docs/README.ru.md)
 
 | Platform | Package | Requirement |
 | --- | --- | --- |
 | Windows x64 | Spotify-CDN-Fix-0.3.0-Setup-x64.exe | Standard desktop Spotify, winget if Spicetify is absent |
 | macOS Apple Silicon | Spotify-CDN-Fix-0.3.0-macos-arm64.dmg | Homebrew if Spicetify is absent |
 
-Intel Mac and Microsoft Store Spotify are not supported by these packages. Private repository access is required. The EXE is a standalone patch manager, not an MSI. Packages have no trusted developer signature/notarization. Verify SHA256; do not disable system security.
+Intel Mac and Microsoft Store Spotify are not supported by these packages. The EXE is a standalone patch manager, not an MSI. Packages have no trusted developer signature/notarization. Verify SHA256; do not disable system security.
 
 ## Windows installation
 
@@ -19,7 +19,7 @@ Download the EXE and its SHA256 file from Releases. Check with `Get-FileHash -Al
 
 ## macOS: first launch and permissions
 
-1. Download the matching DMG from [GitHub Releases](https://github.com/MoRdA222/spotify-cdn-fix/releases) once published (Apple Silicon: arm64 only; Intel is not supported by the packaged installer). If using an Actions artifact, extract the ZIP first. Verify the DMG against its accompanying SHA256 file (`shasum -a 256 -c <filename>.dmg.sha256`, substituting the actual filename), mount the DMG and copy Spotify CDN Fix to Applications. A matching checksum checks integrity, not developer identity.
+1. Download the matching DMG from [GitHub Releases](https://github.com/MoRdA222/spotify-cdn-fix/releases) (Apple Silicon: arm64 only; Intel is not supported by the packaged installer). If using an Actions artifact, extract the ZIP first. Verify the DMG against its accompanying SHA256 file (`shasum -a 256 -c <filename>.dmg.sha256`, substituting the actual filename), mount the DMG and copy Spotify CDN Fix to Applications. A matching checksum checks integrity, not developer identity.
 2. Open Spotify CDN Fix from Applications as a normal user. The installer is not signed with a trusted Developer ID or notarized. If macOS only reports that the developer cannot be verified, and you have verified and trust this specific build, open System Settings → Privacy & Security → Security → Open Anyway, then confirm. If the button is missing, attempt to open the app again first. Do not override malware or damaged-app warnings. See [Apple's guidance](https://support.apple.com/en-us/102445).
 3. Start the official Spotify desktop client at least once, sign in and quit with Cmd+Q. Homebrew must already be installed if Spicetify is absent. The installer installs Spicetify when needed.
 4. Click Install / Repair. macOS may ask whether Spotify CDN Fix can update other applications, because Spicetify modifies Spotify's application files. Allow this specific request if you trust the installer. If access was denied, open System Settings → Privacy & Security → App Management and enable Spotify CDN Fix. For command-line installation, enable the terminal application actually used instead. Follow the operating system's instructions if it requires relaunching the app; then retry with Spotify closed.
