@@ -28,7 +28,8 @@ function Get-Process { param($Name, $ErrorAction) if ($script:running) {
 } }
 function Start-Sleep { param($Milliseconds) }
 function Stop-Process {
-    param([Parameter(ValueFromPipeline=$true)]$InputObject, [switch]$Force, $ErrorAction)
+    [CmdletBinding()]
+    param([Parameter(ValueFromPipeline=$true)]$InputObject, [switch]$Force)
     process { $script:forced = $true; $script:running = $false }
 }
 Assert-Throws { Stop-CDNSpotify } 'Quit Spotify'
