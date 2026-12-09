@@ -2,6 +2,7 @@
 import os
 import platform
 import re
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -19,8 +20,14 @@ class SessionLog:
         directory = Path(directory) if directory is not None else log_directory()
         directory.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        self.path = directory / f"installer-{stamp}-{os.getpid()}.log"
-        with self.path.open("x", encoding="utf-8") as handle:
+        # Atomic exclusive creation also works when the system clock returns
+        # the same timestamp for multiple sessions within a single process.
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=directory,
+            prefix=f"installer-{stamp}-{os.getpid()}-", suffix=".log",
+            delete=False,
+        ) as handle:
+            self.path = Path(handle.name)
             handle.write("Spotify CDN Fix\n")
 
     def append(self, line):

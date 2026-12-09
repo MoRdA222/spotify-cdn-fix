@@ -3,6 +3,7 @@
 ## 0.3.0-preview.3 (Windows development)
 - Remove descriptive line and simplify footer.
 - Store each installer session in a local UTF-8 log with timestamps; add Open logs folder button. Copy log still works. Log write failure is shown without blocking patching.
+- Atomically allocate unique log filenames even when timestamps and process IDs match; add deterministic regression test.
 - No core or install/uninstall changes. No log upload or automatic deletion.
 
 ## 0.3.0-preview.2 (Windows development)
