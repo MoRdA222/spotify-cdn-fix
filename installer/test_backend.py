@@ -59,6 +59,9 @@ class BackendTests(unittest.TestCase):
         self.assertIn("Microsoft Store", backend.action_error(1, "Microsoft Store Spotify is installed"))
         self.assertIn("Настройки Spotify", backend.action_error(1, "Spotify preferences not found"))
         self.assertIn("кодом 5", backend.action_error(5, "unknown"))
+        for output in ("Quit Spotify (Cmd+Q) first.", "Quit Spotify (Cmd+Q), then rerun this script."):
+            self.assertIn("Cmd+Q", backend.action_error(1, output))
+            self.assertIn("Полностью закройте Spotify", backend.action_error(1, output))
 
     @patch("backend.is_elevated", return_value=True)
     @patch("backend.subprocess.Popen")

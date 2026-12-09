@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.5 (release preparation)
+- Limit packaged release targets to Windows x64 and macOS Apple Silicon arm64. No new Intel DMG.
+- Translate the macOS running-Spotify safeguard into a clear Cmd+Q message for install and removal; retain manual closure.
+- Record successful manual ARM64 preview.4 installation/removal/reinstallation and local log checks.
+- Core v0.2.1 unchanged. New build pending.
+
 ## 0.3.0-preview.4 (desktop development)
 - Integrate Windows preview.3 UI and persistent logs into macOS builds.
 - Block elevated patch operations in GUI and platform scripts; clear progress after operations.

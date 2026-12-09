@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.3.0-preview.4"
+VERSION = "0.3.0-preview.5"
 CORE_VERSION = "0.2.1"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 HOSTS = ("i.scdn.co", "image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com")
@@ -227,6 +227,7 @@ def action_error(code, output):
         "Spotify preferences not found": "Настройки Spotify не найдены. Запустите Spotify, войдите в аккаунт и повторите операцию.",
         "Spotify is still running": "Не удалось завершить все процессы Spotify. Закройте приложение и повторите операцию.",
         "Quit Spotify completely": "Полностью закройте Spotify и повторите операцию.",
+        "Quit Spotify (Cmd+Q)": "Полностью закройте Spotify сочетанием Cmd+Q и повторите операцию.",
         "Spicetify installed but not yet on PATH": "Spicetify установлен, но не найден в PATH. Перезапустите установщик.",
     }
     for fragment, message in messages.items():

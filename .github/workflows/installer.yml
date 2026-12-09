@@ -17,8 +17,6 @@ jobs:
         include:
           - os: macos-15
             arch: arm64
-          - os: macos-15-intel
-            arch: x64
           - os: windows-latest
             arch: x64
     runs-on: ${{ matrix.os }}
@@ -46,7 +44,6 @@ jobs:
           set -euo pipefail
           actual="$(uname -m)"
           expected="${{ matrix.arch }}"
-          if [[ "$expected" == x64 ]]; then expected=x86_64; fi
           [[ "$actual" == "$expected" ]] || { echo "Wrong architecture: $actual expected $expected"; exit 1; }
           bash -n scripts/install-macos.sh
           bash -n scripts/uninstall-macos.sh
@@ -57,7 +54,7 @@ jobs:
           mkdir -p staging artifacts
           ditto "dist/Spotify CDN Fix.app" "staging/Spotify CDN Fix.app"
           ln -s /Applications staging/Applications
-          name="Spotify-CDN-Fix-0.3.0-preview.4-macos-${{ matrix.arch }}.dmg"
+          name="Spotify-CDN-Fix-0.3.0-preview.5-macos-${{ matrix.arch }}.dmg"
           hdiutil create -volname "Spotify CDN Fix" -srcfolder staging -format UDZO "artifacts/$name"
           hdiutil verify "artifacts/$name"
           cd artifacts
@@ -74,9 +71,9 @@ jobs:
           }
           python installer/make_icon.py
           if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
-          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --name "Spotify-CDN-Fix-0.3.0-preview.4-Setup-x64" --add-data "src:src" --add-data "scripts:scripts" installer/app.py
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --name "Spotify-CDN-Fix-0.3.0-preview.5-Setup-x64" --add-data "src:src" --add-data "scripts:scripts" installer/app.py
           if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
-          $exe = Get-Item dist/Spotify-CDN-Fix-0.3.0-preview.4-Setup-x64.exe
+          $exe = Get-Item dist/Spotify-CDN-Fix-0.3.0-preview.5-Setup-x64.exe
           $p = Start-Process -FilePath $exe.FullName -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Packaged payload self-test failed' }
           New-Item artifacts -ItemType Directory -Force | Out-Null
@@ -85,7 +82,7 @@ jobs:
           "$hash  $($exe.Name)" | Set-Content "artifacts/$($exe.Name).sha256" -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: installer-${{ runner.os }}-${{ matrix.arch }}-preview4
+          name: installer-${{ runner.os }}-${{ matrix.arch }}-preview5
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
