@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (first stable installer)
+- Promote tested preview.5 with no functional changes to core or patch scripts.
+- Windows x64 and macOS Apple Silicon ARM64 only; local UTF-8 session logs, status, CDN diagnostics, install/repair and removal.
+- Document permissions, prerequisites, limitations and normal-user operation.
+- Publish verified EXE, DMG and SHA256 checksums after successful package builds. No trusted signing/notarization; no background updater.
+- Core v0.2.1 unchanged.
+
 ## 0.3.0-preview.5 (release preparation)
 - Limit packaged release targets to Windows x64 and macOS Apple Silicon arm64. No new Intel DMG.
 - Translate the macOS running-Spotify safeguard into a clear Cmd+Q message for install and removal; retain manual closure.

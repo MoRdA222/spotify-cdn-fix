@@ -1,14 +1,13 @@
 name: Desktop installer
 on:
   push:
-    branches: ['feature/v0.3.0', 'feature/desktop-preview4']
-    tags: ['v0.3.*']
+    branches: ['main']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: installer-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     strategy:
@@ -54,7 +53,7 @@ jobs:
           mkdir -p staging artifacts
           ditto "dist/Spotify CDN Fix.app" "staging/Spotify CDN Fix.app"
           ln -s /Applications staging/Applications
-          name="Spotify-CDN-Fix-0.3.0-preview.5-macos-${{ matrix.arch }}.dmg"
+          name="Spotify-CDN-Fix-0.3.0-macos-${{ matrix.arch }}.dmg"
           hdiutil create -volname "Spotify CDN Fix" -srcfolder staging -format UDZO "artifacts/$name"
           hdiutil verify "artifacts/$name"
           cd artifacts
@@ -71,9 +70,9 @@ jobs:
           }
           python installer/make_icon.py
           if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
-          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --name "Spotify-CDN-Fix-0.3.0-preview.5-Setup-x64" --add-data "src:src" --add-data "scripts:scripts" installer/app.py
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --name "Spotify-CDN-Fix-0.3.0-Setup-x64" --add-data "src:src" --add-data "scripts:scripts" installer/app.py
           if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
-          $exe = Get-Item dist/Spotify-CDN-Fix-0.3.0-preview.5-Setup-x64.exe
+          $exe = Get-Item dist/Spotify-CDN-Fix-0.3.0-Setup-x64.exe
           $p = Start-Process -FilePath $exe.FullName -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Packaged payload self-test failed' }
           New-Item artifacts -ItemType Directory -Force | Out-Null
@@ -82,7 +81,47 @@ jobs:
           "$hash  $($exe.Name)" | Set-Content "artifacts/$($exe.Name).sha256" -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: installer-${{ runner.os }}-${{ matrix.arch }}-preview5
+          name: installer-${{ runner.os }}-${{ matrix.arch }}-v0.3.0
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
+  publish:
+    name: Publish v0.3.0
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*-v0.3.0
+          path: release-assets
+          merge-multiple: true
+      - name: Verify assets and publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          grep -Fx 'VERSION = "0.3.0"' installer/backend.py
+          if gh release view v0.3.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v0.3.0 already exists; refusing to replace assets."
+            exit 0
+          fi
+          existing="$(git ls-remote --tags origin refs/tags/v0.3.0 | cut -f1)"
+          if [[ -n "$existing" && "$existing" != "$GITHUB_SHA" ]]; then
+            echo "Existing tag points to a different commit; refusing to publish."
+            exit 1
+          fi
+          cd release-assets
+          exe="Spotify-CDN-Fix-0.3.0-Setup-x64.exe"
+          dmg="Spotify-CDN-Fix-0.3.0-macos-arm64.dmg"
+          test -s "$exe" && test -s "$dmg"
+          sha256sum -c "$exe.sha256"
+          sha256sum -c "$dmg.sha256"
+          sha256sum "$exe" "$dmg" > SHA256SUMS
+          gh release create v0.3.0 "$exe" "$dmg" "$exe.sha256" "$dmg.sha256" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Spotify CDN Fix v0.3.0" --notes-file ../docs/RELEASE-v0.3.0.md --latest
