@@ -38,8 +38,9 @@ class BackendTests(unittest.TestCase):
         self.assertNotIn("-CloseSpotify", backend.action_command("install", "Darwin", close_spotify=True))
 
     @patch("backend.platform.system", return_value="Windows")
+    @patch("backend.child_env", return_value={"PATH": ""})
     @patch("backend.subprocess.run")
-    def test_windows_state_json(self, run, _):
+    def test_windows_state_json(self, run, _env, _system):
         run.return_value = subprocess.CompletedProcess([], 0, '{"store": true, "desktop": null}', "")
         self.assertTrue(backend.windows_state()["store"])
         self.assertTrue(run.call_args.args[0][-1].endswith("windows-status.ps1"))
