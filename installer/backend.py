@@ -68,15 +68,20 @@ def startup_flags():
 def run_action(action, emit, close_spotify=False):
     if not payload_ok():
         raise RuntimeError("Installer payload missing or version mismatch.")
+    tail = []
     with subprocess.Popen(action_command(action, close_spotify=close_spotify), env=child_env(), cwd=str(ROOT),
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                           errors="replace", creationflags=startup_flags()) as process:
         for line in process.stdout:
-            emit(line.rstrip())
+            line = line.rstrip()
+            tail.append(line)
+            if len(tail) > 80:
+                tail.pop(0)
+            emit(line)
         result = process.wait()
     if result:
-        raise RuntimeError(f"Команда завершилась с кодом {result}. См. журнал.")
+        raise RuntimeError(action_error(result, "\n".join(tail)))
 
 def probe(host):
     if host not in HOSTS:
@@ -152,3 +157,17 @@ def open_spotify():
         subprocess.run(["/usr/bin/open", "-a", "Spotify"], check=True)
     else:
         raise RuntimeError("Unsupported system")
+
+def action_error(code, output):
+    messages = {
+        "Microsoft Store Spotify is installed": "Обнаружена версия Spotify из Microsoft Store. Удалите её вручную и установите обычный Spotify с официального сайта.",
+        "Spotify desktop installation not found": "Обычный Spotify не найден. Установите его с официального сайта.",
+        "Spotify preferences not found": "Настройки Spotify не найдены. Запустите Spotify, войдите в аккаунт и повторите операцию.",
+        "Spotify is still running": "Не удалось завершить все процессы Spotify. Закройте приложение и повторите операцию.",
+        "Quit Spotify completely": "Полностью закройте Spotify и повторите операцию.",
+        "Spicetify installed but not yet on PATH": "Spicetify установлен, но не найден в PATH. Перезапустите установщик.",
+    }
+    for fragment, message in messages.items():
+        if fragment in output:
+            return message
+    return f"Команда завершилась с кодом {code}. См. журнал."

@@ -50,5 +50,10 @@ class BackendTests(unittest.TestCase):
     def test_store_status(self, *_):
         self.assertIn("Microsoft Store", backend.status_lines())
 
+    def test_friendly_preflight_errors(self):
+        self.assertIn("Microsoft Store", backend.action_error(1, "Microsoft Store Spotify is installed"))
+        self.assertIn("Настройки Spotify", backend.action_error(1, "Spotify preferences not found"))
+        self.assertIn("кодом 5", backend.action_error(5, "unknown"))
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,8 @@
 # Shared Windows preflight. No changes to Store packages or ACLs.
 function Initialize-CDNConsole {
-    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-    $global:OutputEncoding = [Console]::OutputEncoding
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $global:OutputEncoding = $utf8
+    try { [Console]::OutputEncoding = $utf8 } catch { }
 }
 
 function Get-CDNSpotifyState {
