@@ -4,7 +4,7 @@ Unofficial Spicetify extension for missing Spotify artwork. Rewrites HTTPS image
 
 ## Status
 
-v0.2.1 core was manually validated on macOS (277 rewritten attributes, 174 internal URI replacements, 116 load events, zero recorded fallback events/errors). The v0.3.0-preview.1 graphical installer is experimental. Windows and packaged installers still require live validation.
+v0.2.1 core was manually validated on macOS (277 rewritten attributes, 174 internal URI replacements, 116 load events, zero recorded fallback events/errors). The v0.3.0-preview.4 graphical installer builds successfully on Windows x64 and macOS arm64/x64. Manual installation on macOS ARM64 and visible artwork have been observed; removal and persistent log checks remain to be confirmed for this build. Windows GUI was manually tested on preview.3.
 
 ## Install from a local checkout
 
@@ -23,6 +23,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps
 ```
 
 Open Spotify and test unfamiliar albums with VPN off. If desired, enable diagnostics with `spicetify enable-devtools`, open DevTools (Cmd+Option+I / Ctrl+Shift+I) and type `spotifyCdnFix.report()` manually.
+
+## macOS: first launch and permissions
+
+1. Download the matching DMG from this repository's Actions artifacts (Apple Silicon: arm64; Intel: x64). Extract the ZIP, verify the DMG against its accompanying SHA256 file (`shasum -a 256 -c <filename>.dmg.sha256`, substituting the actual filename), mount the DMG and copy Spotify CDN Fix to Applications. A matching checksum checks integrity, not developer identity.
+2. Open Spotify CDN Fix from Applications as a normal user. The preview is not signed with a trusted Developer ID or notarized. If macOS only reports that the developer cannot be verified, and you have verified and trust this specific build, open System Settings → Privacy & Security → Security → Open Anyway, then confirm. If the button is missing, attempt to open the app again first. Do not override malware or damaged-app warnings. See [Apple's guidance](https://support.apple.com/en-us/102445).
+3. Start the official Spotify desktop client at least once, sign in and quit with Cmd+Q. Homebrew must already be installed if Spicetify is absent. The installer installs Spicetify when needed.
+4. Click Install / Repair. macOS may ask whether Spotify CDN Fix can update other applications, because Spicetify modifies Spotify's application files. Allow this specific request if you trust the installer. If access was denied, open System Settings → Privacy & Security → App Management and enable Spotify CDN Fix. For command-line installation, enable the terminal application actually used instead. Follow the operating system's instructions if it requires relaunching the app; then retry with Spotify closed.
+5. Launch Spotify and inspect artwork with VPN off. Use Check CDN to distinguish original CDN failures from alternative endpoint availability. Configuration status alone does not prove runtime success. Use Open logs folder for local logs.
+
+App Management is distinct from the permission to open an unnotarized app. It permits changes to other applications, not just Spotify. Full Disk Access, Accessibility, Screen Recording, Contacts, microphone, camera and broad System & App Protection Override are not required by this installer. Do not grant unrelated permissions, disable Gatekeeper or SIP, remove quarantine attributes, or use sudo to run the installer or Spicetify. If the requested permission is unclear or broader than App Management, stop and inspect the exact system prompt. You can revoke App Management access after successful installation; grant it again only if needed for repair/removal. New unsigned builds may prompt again.
+
+Local logs are kept in `~/Library/Logs/SpotifyCDNFix`. They are not automatically uploaded and may contain usernames, local paths or third-party command output; review before sharing.
+
+References: [Apple Privacy & Security settings](https://support.apple.com/en-us/guide/mac-help/mchl211c911f/mac).
 
 ## Repair after Spotify updates
 Close Spotify and run `spicetify backup apply` (if version mismatch persists, upgrade Spicetify first and follow its official troubleshooting guide). There is no background updater.
