@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.pcap
+*.pcapng
+*.log
+.DS_Store
