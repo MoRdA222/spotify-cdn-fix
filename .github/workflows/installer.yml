@@ -46,7 +46,7 @@ jobs:
           mkdir -p staging artifacts
           ditto "dist/Spotify CDN Fix.app" "staging/Spotify CDN Fix.app"
           ln -s /Applications staging/Applications
-          name="Spotify-CDN-Fix-0.3.0-preview.2-macos-${{ matrix.arch }}.dmg"
+          name="Spotify-CDN-Fix-0.3.0-preview.3-macos-${{ matrix.arch }}.dmg"
           hdiutil create -volname "Spotify CDN Fix" -srcfolder staging -format UDZO "artifacts/$name"
           hdiutil verify "artifacts/$name"
           cd artifacts
@@ -63,9 +63,9 @@ jobs:
           }
           python installer/make_icon.py
           if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
-          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --name "Spotify-CDN-Fix-0.3.0-preview.2-Setup-x64" --add-data "src:src" --add-data "scripts:scripts" installer/app.py
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --name "Spotify-CDN-Fix-0.3.0-preview.3-Setup-x64" --add-data "src:src" --add-data "scripts:scripts" installer/app.py
           if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed' }
-          $exe = Get-Item dist/Spotify-CDN-Fix-0.3.0-preview.2-Setup-x64.exe
+          $exe = Get-Item dist/Spotify-CDN-Fix-0.3.0-preview.3-Setup-x64.exe
           $p = Start-Process -FilePath $exe.FullName -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Packaged payload self-test failed' }
           New-Item artifacts -ItemType Directory -Force | Out-Null

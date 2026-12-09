@@ -44,3 +44,6 @@ Download the matching artifact from the [Desktop installer workflow](https://git
 
 ## Windows preview.2
 Preview.1 was manually tested with the standard Windows Spotify client: installation, artwork and removal worked. Preview.2 adds consent-based graceful closure (with forced termination if needed), Store/desktop preflight, UTF-8 PowerShell output, local status, launch/copy buttons and icon. Store removal is manual. Status describes default Spicetify configuration, not proof that Spotify has loaded the extension. Download from the [Windows preview workflow](https://github.com/MoRdA222/spotify-cdn-fix/actions/workflows/windows-preview.yml). This branch builds Windows only; macOS remains on preview.1 for now. Preview.2 requires live retesting.
+
+## Windows preview.3
+The installer now writes a separate UTF-8 log for each session to `%LOCALAPPDATA%\SpotifyCDNFix\logs`. Use **Open logs folder** to access files. Logs are local and retained until manually deleted; they may include local paths and dependency command output. No automatic upload. If a file cannot be written, the in-window log remains usable. Core 0.2.1 and patch scripts are unchanged.

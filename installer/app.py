@@ -1,5 +1,7 @@
 """A small graphical front end for the existing, user-reviewed CLI installers."""
 import platform
+import os
+import subprocess
 import queue
 import re
 import sys
@@ -8,12 +10,19 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk, messagebox
 import backend
+from session_log import SessionLog
 
 class App:
     def __init__(self, root):
         self.root = root
         self.events = queue.Queue()
         self.busy = False
+        self.session_log = None
+        self.log_failure = None
+        try:
+            self.session_log = SessionLog()
+        except OSError as exc:
+            self.log_failure = str(exc)
         root.title("Spotify CDN Fix")
         root.geometry("740x690")
         root.minsize(650, 600)
@@ -44,8 +53,6 @@ class App:
         ttk.Label(frame, text="Spotify CDN Fix", style="Title.TLabel").pack(anchor="w")
         ttk.Label(frame, text=f"Установщик {backend.VERSION}  •  ядро {backend.CORE_VERSION}",
                   style="Muted.TLabel").pack(anchor="w", pady=(3, 13))
-        ttk.Label(frame, text="Восстановление обложек Spotify без настройки VPN и роутера.",
-                  wraplength=590).pack(anchor="w")
         self.deps = tk.StringVar(value="Проверка окружения…")
         ttk.Label(frame, textvariable=self.deps, wraplength=650, style="Muted.TLabel").pack(anchor="w", pady=(9, 12))
         self.install = ttk.Button(frame, text="Установить / восстановить", style="Accent.TButton",
@@ -65,9 +72,13 @@ class App:
         self.refresh.pack(side="left", expand=True, fill="x", padx=4)
         self.copy = ttk.Button(tools, text="Копировать журнал", command=self.copy_log)
         self.copy.pack(side="left", expand=True, fill="x", padx=(4, 0))
+        links = ttk.Frame(frame)
+        links.pack(fill="x", pady=(6, 0))
         if platform.system() == "Windows":
-            ttk.Button(frame, text="Скачать обычный Spotify с официального сайта",
-                       command=lambda: webbrowser.open("https://www.spotify.com/download/windows/")).pack(anchor="w", pady=(6, 0))
+            ttk.Button(links, text="Скачать обычный Spotify с официального сайта",
+                       command=lambda: webbrowser.open("https://www.spotify.com/download/windows/")).pack(side="left")
+        ttk.Button(links, text="Открыть папку журналов",
+                   command=self.open_logs).pack(side="right")
         self.buttons = [self.install, self.remove, self.check, self.launch, self.refresh]
         self.status = tk.StringVar(value="Готово. Выберите действие.")
         ttk.Label(frame, textvariable=self.status, wraplength=590).pack(anchor="w", pady=(12, 7))
@@ -81,10 +92,29 @@ class App:
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        ttk.Label(frame, text="Неофициальный инструмент. Журнал остаётся на этом компьютере.",
+        ttk.Label(frame, text="Неофициальный инструмент.",
                   style="Muted.TLabel", wraplength=590).pack(anchor="w", pady=(9, 0))
+        if self.session_log:
+            self.append("Файл журнала: " + str(self.session_log.path))
+            self.append("Установщик " + backend.VERSION + " / ядро " + backend.CORE_VERSION)
+        else:
+            self.append("Журнал не сохраняется в файл: " + (self.log_failure or "неизвестная ошибка"))
         root.after(80, self.poll)
         root.after(100, lambda: self.start("refresh"))
+
+    def open_logs(self):
+        try:
+            from session_log import log_directory
+            directory = log_directory()
+            directory.mkdir(parents=True, exist_ok=True)
+            if platform.system() == "Windows":
+                os.startfile(str(directory))
+            elif platform.system() == "Darwin":
+                subprocess.run(["/usr/bin/open", str(directory)], check=True)
+            else:
+                raise RuntimeError("Неподдерживаемая ОС")
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+            messagebox.showerror("Не удалось открыть папку", str(exc), parent=self.root)
 
     def copy_log(self):
         self.root.clipboard_clear()
@@ -93,6 +123,12 @@ class App:
 
     def append(self, line):
         line = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", str(line))
+        if self.session_log:
+            try:
+                self.session_log.append(line)
+            except OSError as exc:
+                self.session_log = None
+                line += "\nЖурнал больше не сохраняется в файл: " + str(exc)
         self.log.configure(state="normal")
         self.log.insert("end", line + "\n")
         self.log.see("end")
