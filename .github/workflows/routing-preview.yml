@@ -1,0 +1,86 @@
+name: Windows Routing Preview
+on:
+  push:
+    branches: ['feature/spotify-routing']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: routing-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/feature/spotify-routing'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/spotify-routing-monitor.js
+      - run: node --test tests/extension.test.cjs
+      - run: python -m unittest discover -s installer -p "test_*.py"
+      - shell: powershell
+        run: .\tests\windows-preflight.test.ps1
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem scripts/*.ps1 | ForEach-Object {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
+          python -m pip install -r installer/requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependencies failed' }
+          python installer/make_icon.py
+          if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --add-data "src:src" --add-data "scripts:scripts" --name "Spotify-CDN-Fix-0.4.0-preview.1-Setup-x64" installer/app.py
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          $exe = Get-Item dist/Spotify-CDN-Fix-0.4.0-preview.1-Setup-x64.exe
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Self-test failed' }
+          New-Item artifacts -ItemType Directory -Force | Out-Null
+          Copy-Item $exe.FullName artifacts
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content "artifacts/$($exe.Name).sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: routing-preview-windows-x64
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+  draft:
+    needs: build
+    if: github.ref == 'refs/heads/feature/spotify-routing'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: routing-preview-windows-x64
+          path: release-assets
+      - name: Create draft prerelease (never replace assets)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.4.0-preview.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Preview already exists; refusing to replace.'
+            exit 0
+          fi
+          if [[ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]]; then
+            echo 'Existing tag; refusing to replace.'
+            exit 1
+          fi
+          cd release-assets
+          sha256sum -c *.sha256
+          gh release create "$tag" *.exe *.sha256 --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "Spotify CDN Fix $tag" --notes-file ../docs/RELEASE-v0.4.0-preview.1.md

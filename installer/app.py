@@ -17,6 +17,7 @@ class App:
         self.root = root
         self.events = queue.Queue()
         self.busy = False
+        self.routing_dialog = None
         self.session_log = None
         self.log_failure = None
         try:
@@ -80,6 +81,10 @@ class App:
         ttk.Button(links, text="Открыть папку журналов",
                    command=self.open_logs).pack(side="right")
         self.buttons = [self.install, self.remove, self.check, self.launch, self.refresh]
+        if platform.system() == "Windows":
+            self.routing_button = ttk.Button(frame, text="Spotify Routing (preview)", command=self.open_routing)
+            self.routing_button.pack(fill="x", pady=(8, 0))
+            self.buttons.append(self.routing_button)
         self.status = tk.StringVar(value="Готово. Выберите действие.")
         ttk.Label(frame, textvariable=self.status, wraplength=590).pack(anchor="w", pady=(12, 7))
         self.progress = ttk.Progressbar(frame, mode="determinate", maximum=100, value=0)
@@ -101,6 +106,18 @@ class App:
             self.append("Журнал не сохраняется в файл: " + (self.log_failure or "неизвестная ошибка"))
         root.after(80, self.poll)
         root.after(100, lambda: self.start("refresh"))
+
+    def open_routing(self):
+        try:
+            backend.assert_standard_user()
+        except RuntimeError as exc:
+            messagebox.showwarning("Routing", str(exc), parent=self.root)
+            return
+        if self.routing_dialog and self.routing_dialog.window.winfo_exists():
+            self.routing_dialog.window.lift()
+            return
+        from routing_dialog import RoutingDialog
+        self.routing_dialog = RoutingDialog(self.root)
 
     def open_logs(self):
         try:
@@ -136,6 +153,9 @@ class App:
 
     def start(self, action):
         if self.busy:
+            return
+        if action in ("install", "uninstall") and self.routing_dialog and self.routing_dialog.window.winfo_exists():
+            messagebox.showinfo("Routing", "Закройте окно Routing перед изменением расширений.", parent=self.root)
             return
         if action in ("install", "uninstall", "launch"):
             try:
@@ -224,6 +244,10 @@ class App:
         self.root.after(80, self.poll)
 
     def close(self):
+        if self.routing_dialog and self.routing_dialog.window.winfo_exists():
+            self.routing_dialog.close()
+            if self.routing_dialog.window.winfo_exists():
+                return
         if self.busy:
             messagebox.showinfo("Выполняется операция", "Дождитесь окончания операции, чтобы не прервать запись файлов.",
                                 parent=self.root)
@@ -232,6 +256,8 @@ class App:
 
 def main():
     if "--self-test" in sys.argv:
+        if platform.system() == "Windows":
+            import routing_dialog  # Ensure bundled routing dependencies load.
         icon_ok = platform.system() != "Windows" or (backend.ROOT / "assets/installer.ico").is_file()
         return 0 if backend.payload_ok() and icon_ok and tk.TkVersion >= 8.6 else 1
     root = tk.Tk()

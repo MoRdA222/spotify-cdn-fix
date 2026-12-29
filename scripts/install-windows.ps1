@@ -28,6 +28,16 @@ $ext = Join-Path (Split-Path $config -Parent) 'Extensions'
 New-Item -Path $ext -ItemType Directory -Force | Out-Null
 Copy-Item (Join-Path $PSScriptRoot '../src/spotify-cdn-fix.js') (Join-Path $ext 'spotify-cdn-fix.js') -Force
 Invoke-Spicetify config extensions spotify-cdn-fix.js
+$monitorDir = Join-Path $env:LOCALAPPDATA 'SpotifyCDNFix'
+New-Item -ItemType Directory -Force -Path $monitorDir | Out-Null
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$token = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+[IO.File]::WriteAllText((Join-Path $monitorDir 'routing-monitor.token'), $token)
+$monitor = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../src/spotify-routing-monitor.js'))
+[IO.File]::WriteAllText((Join-Path $ext 'spotify-routing-monitor.js'), $monitor.Replace('__ROUTING_MONITOR_TOKEN__', $token), [Text.UTF8Encoding]::new($false))
+Invoke-Spicetify config extensions spotify-routing-monitor.js
 Stop-CDNSpotify -Allowed:$CloseSpotify
 Write-Host '[4] Applying Spotify patch...'
 try { Invoke-Spicetify apply } catch { Invoke-Spicetify backup apply }

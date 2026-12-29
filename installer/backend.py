@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.4.0-preview.1"
 CORE_VERSION = "0.2.1"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 HOSTS = ("i.scdn.co", "image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com")
@@ -45,7 +45,7 @@ def child_env(system=None):
 def payload_ok():
     expected = ("src/spotify-cdn-fix.js", "scripts/install-macos.sh",
                 "scripts/uninstall-macos.sh", "scripts/install-windows.ps1",
-                "scripts/uninstall-windows.ps1", "scripts/windows-common.ps1", "scripts/windows-status.ps1")
+                "scripts/uninstall-windows.ps1", "scripts/windows-common.ps1", "scripts/windows-status.ps1", "src/spotify-routing-monitor.js")
     return all((ROOT / p).is_file() for p in expected) and (
         'const VERSION = "' + CORE_VERSION + '";'
     ) in (ROOT / expected[0]).read_text(encoding="utf-8")

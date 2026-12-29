@@ -1,5 +1,7 @@
 # Spotify CDN Fix
 
+Experimental Windows routing branch: [preview guide](docs/ROUTING-PREVIEW.md). Stable v0.3.0 remains unchanged; this branch is not production ready.
+
 Unofficial Spicetify extension and graphical patch manager for missing Spotify artwork. Rewrites common HTTPS image URLs to alternate Spotify CDNs. No proxy, VPN, router or DNS changes, credentials or telemetry.
 
 ## Version and downloads

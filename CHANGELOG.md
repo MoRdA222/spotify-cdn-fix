@@ -1,3 +1,7 @@
+## v0.4.0-preview.1 (Windows, draft)
+
+Optional VLESS routing experiment, local read-only monitor and Windows preview build. Real VPN and TUN acceptance tests pending; no Kill Switch.
+
 # Changelog
 
 ## 0.3.0 (first stable installer)
