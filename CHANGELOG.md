@@ -1,3 +1,7 @@
+## v0.4.0-preview.2 (Windows, draft)
+
+Preserve profile after errors; explicit clipboard and JSON import, optional expected SHA256, x64 verification, independent proxy diagnostics.
+
 ## v0.4.0-preview.1 (Windows, draft)
 
 Optional VLESS routing experiment, local read-only monitor and Windows preview build. Real VPN and TUN acceptance tests pending; no Kill Switch.

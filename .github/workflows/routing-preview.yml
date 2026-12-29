@@ -39,9 +39,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Dependencies failed' }
           python installer/make_icon.py
           if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
-          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --add-data "src:src" --add-data "scripts:scripts" --name "Spotify-CDN-Fix-0.4.0-preview.1-Setup-x64" installer/app.py
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon assets/installer.ico --add-data "assets:assets" --add-data "src:src" --add-data "scripts:scripts" --name "Spotify-CDN-Fix-0.4.0-preview.2-Setup-x64" installer/app.py
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-          $exe = Get-Item dist/Spotify-CDN-Fix-0.4.0-preview.1-Setup-x64.exe
+          $exe = Get-Item dist/Spotify-CDN-Fix-0.4.0-preview.2-Setup-x64.exe
           $p = Start-Process -FilePath $exe.FullName -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Self-test failed' }
           New-Item artifacts -ItemType Directory -Force | Out-Null
@@ -50,7 +50,7 @@ jobs:
           "$hash  $($exe.Name)" | Set-Content "artifacts/$($exe.Name).sha256" -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: routing-preview-windows-x64
+          name: routing-preview-2-windows-x64
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: routing-preview-windows-x64
+          name: routing-preview-2-windows-x64
           path: release-assets
       - name: Create draft prerelease (never replace assets)
         env:
@@ -72,7 +72,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.4.0-preview.1
+          tag=v0.4.0-preview.2
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'Preview already exists; refusing to replace.'
             exit 0
@@ -83,4 +83,4 @@ jobs:
           fi
           cd release-assets
           sha256sum -c *.sha256
-          gh release create "$tag" *.exe *.sha256 --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "Spotify CDN Fix $tag" --notes-file ../docs/RELEASE-v0.4.0-preview.1.md
+          gh release create "$tag" *.exe *.sha256 --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "Spotify CDN Fix $tag" --notes-file ../docs/RELEASE-v0.4.0-preview.2.md

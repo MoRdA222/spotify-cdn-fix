@@ -1,10 +1,13 @@
 import http.client
 import json
 import threading
+import tempfile
+import hashlib
+from pathlib import Path
 import unittest
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
-from routing import parse_vless, make_config, connection_summary, PROXY, ORIGIN
+from routing import parse_vless, parse_profile, executable_digest, StartError, make_config, connection_summary, PROXY, ORIGIN
 from routing_bridge import make_handler
 
 BASE = "vless://00000000-0000-4000-8000-000000000001@example.net:443?"
@@ -24,6 +27,48 @@ class Profiles(unittest.TestCase):
                      "security=tls&path=%0Asecret", "security=tls&type=ws&flow=xtls-rprx-vision"]:
             with self.subTest(tail=tail), self.assertRaisesRegex(ValueError, "Unsupported or invalid"):
                 parse_vless(BASE + tail)
+    def test_mihomo_json_node(self):
+        node = {"name":"a","type":"vless","server":"example.net","port":443,
+                "uuid":"00000000-0000-4000-8000-000000000001","tls":True,"network":"tcp",
+                "servername":"example.net","reality-opts":{"public-key":"A"*43,"short-id":"abcd"}}
+        data = {"proxies":[node,{"type":"direct"}],"rules":["MATCH,EVIL"],"external-controller":"0.0.0.0:9000"}
+        proxy = parse_profile(json.dumps(data))
+        self.assertEqual(proxy["name"],PROXY)
+        self.assertEqual(proxy["reality-opts"]["short-id"],"abcd")
+        cfg = make_config(proxy,10001,10002,"a"*64,"b"*64)
+        self.assertEqual(cfg["rules"],["PROCESS-NAME,Spotify.exe,"+PROXY,"MATCH,DIRECT"])
+        self.assertEqual(cfg["external-controller"],"127.0.0.1:10001")
+    def test_xray_json(self):
+        outbound = {"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"example.net","port":443,
+            "users":[{"id":"00000000-0000-4000-8000-000000000001","encryption":"none","flow":"xtls-rprx-vision"}]}]},
+            "streamSettings":{"network":"tcp","security":"reality","realitySettings":{
+            "serverName":"example.net","fingerprint":"chrome","publicKey":"A"*43,"shortId":"abcd"}}}
+        p = parse_profile(json.dumps({"outbounds":[outbound,{"protocol":"freedom"}]}))
+        self.assertEqual(p["flow"],"xtls-rprx-vision")
+        self.assertEqual(p["reality-opts"]["short-id"],"abcd")
+    def test_json_reject_unsafe(self):
+        node = {"type":"vless","server":"example.net","port":443,
+                "uuid":"00000000-0000-4000-8000-000000000001","tls":True}
+        for data in ({"proxies":[node,node]}, {**node,"skip-cert-verify":True},
+                     {**node,"dialer-proxy":"other"}, {**node,"server":"bad@server"}):
+            with self.assertRaisesRegex(ValueError,"Unsupported or invalid"):
+                parse_profile(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,"duplicate"):
+            parse_profile('{"type":"vless","type":"vless"}')
+    def test_pe_x64(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = Path(d)/"core.exe"
+            b=bytearray(128)
+            b[:2]=b"MZ"
+            b[60:64]=(64).to_bytes(4,"little")
+            b[64:68]=b"PE\0\0"
+            b[68:70]=b"\x64\x86"
+            exe.write_bytes(b)
+            self.assertEqual(executable_digest(exe),hashlib.sha256(b).hexdigest())
+            b[68:70]=b"\x4c\x01"
+            exe.write_bytes(b)
+            with self.assertRaisesRegex(StartError,"AMD64"):
+                executable_digest(exe)
     def test_config(self):
         c = make_config(parse_vless(BASE+"security=tls"), 10001, 10002, "a"*64, "b"*64)
         self.assertEqual(c["rules"], ["PROCESS-NAME,Spotify.exe,"+PROXY, "MATCH,DIRECT"])
